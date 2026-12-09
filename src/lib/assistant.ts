@@ -3,11 +3,6 @@
 
 import { API_URL, readSession } from "./api";
 
-// Same backend as the rest of the site unless a separate one is configured.
-export const ASSISTANT_API_URL = (
-  process.env.NEXT_PUBLIC_ASSISTANT_API_URL || API_URL
-).replace(/\/$/, "");
-
 export type AssistantMode = "gemini" | "openai" | "local" | "unavailable" | string;
 
 export type AssistantLimits = {
@@ -127,7 +122,7 @@ async function errorMessage(response: Response): Promise<string> {
 }
 
 export async function getAssistantStatus(signal?: AbortSignal): Promise<AssistantStatus> {
-  const response = await fetch(`${ASSISTANT_API_URL}/assistant/status`, {
+  const response = await fetch(`${API_URL}/assistant/status`, {
     method: "GET",
     signal,
     headers: { Accept: "application/json" },
@@ -141,7 +136,7 @@ export async function streamAssistantChat(
   handlers: StreamHandlers,
   signal?: AbortSignal
 ): Promise<void> {
-  const response = await fetch(`${ASSISTANT_API_URL}/assistant/chat?stream=true`, {
+  const response = await fetch(`${API_URL}/assistant/chat?stream=true`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -235,7 +230,7 @@ export async function submitAssistantLead(payload: LeadPayload): Promise<{
   persisted?: boolean;
   message?: string;
 }> {
-  const response = await fetch(`${ASSISTANT_API_URL}/assistant/lead`, {
+  const response = await fetch(`${API_URL}/assistant/lead`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -254,7 +249,7 @@ export async function submitAssistantFeedback(payload: {
   rating?: "up" | "down";
   comment?: string;
 }): Promise<void> {
-  await fetch(`${ASSISTANT_API_URL}/assistant/feedback`, {
+  await fetch(`${API_URL}/assistant/feedback`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify(payload),

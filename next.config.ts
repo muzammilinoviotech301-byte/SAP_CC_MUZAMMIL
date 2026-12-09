@@ -1,5 +1,10 @@
 import type { NextConfig } from "next";
 
+function backendApiBase(value: string) {
+  const url = new URL(value);
+  return `${url.origin}${url.pathname.replace(/\/+$/, "") || "/api/v1"}`;
+}
+
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
@@ -8,10 +13,11 @@ const nextConfig: NextConfig = {
   // client while the document HTML is the resolved outlet. That mismatch is
   // the hydration error on captured pages such as education-consulting.
   htmlLimitedBots: /.*/,
-  // Page bodies are read from disk at runtime (src/data/pages.ts), so make
-  // sure server output includes them.
   outputFileTracingIncludes: {
-    "/*": ["./content/pages/**/*.html"],
+    "/*": ["./content/pages-gzip/**/*.html.gz", "./content/page-styles.json"],
+  },
+  outputFileTracingExcludes: {
+    "/*": ["./content/pages/**/*"],
   },
   // This is the MENA site: /products shows the captured sap.com/mena products
   // page (sub-nav, portfolio categories) rather than the global US capture.
@@ -68,8 +74,15 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
+    const backendApi = backendApiBase(process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8000");
+    const assistantApi = process.env.NEXT_PUBLIC_ASSISTANT_API_URL?.trim();
     const routes = {
       beforeFiles: [
+        ...(assistantApi ? [{
+          source: "/api/v1/assistant/:path*",
+          destination: `${backendApiBase(assistantApi)}/assistant/:path*`,
+        }] : []),
+        { source: "/api/v1/:path*", destination: `${backendApi}/:path*` },
 
         // TRAINING-CAPTURE REWRITES (auto-generated)
         // Empty until the training pages are captured again (scripts/capture-training-all.mjs).
