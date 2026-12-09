@@ -19,6 +19,7 @@
 
 # production
 /build
+/content/pages-gzip/
 
 # misc
 .DS_Store

@@ -3,10 +3,7 @@
 // "Keep me signed in" is ticked, otherwise in sessionStorage (cleared when
 // the browser closes) — the same behaviour as SAP ID.
 
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1").replace(
-  /\/$/,
-  ""
-);
+export const API_URL = "/api/v1";
 
 export type Session = {
   access_token: string;

@@ -1,2 +1,2 @@
 [functions]
-  included_files = ["!content/**", "!backend/**", "!scripts/**"]
+  included_files = ["!backend/**", "!scripts/**"]

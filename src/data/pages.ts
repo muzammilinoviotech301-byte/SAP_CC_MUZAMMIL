@@ -1,12 +1,14 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
+import { gunzip } from "node:zlib";
 import { cacheLife } from "next/cache";
 import manifest from "../../content/manifest.json";
 import { expandPageStyles } from "@/lib/page-styles";
 
 // Page metadata lives in content/manifest.json (small, bundled).
-// Page bodies live in content/pages/<slug>.html and are read on demand,
-// so no route ever loads the full captured site into memory.
+// Page bodies are read on demand from the source HTML in development
+// or from the gzip copies produced by the production prebuild step.
 // Both are produced by scripts/import-pages.mjs (see scripts/lib/page-store.mjs).
 
 export type PageMeta = {
@@ -24,7 +26,8 @@ export type SitePage = PageMeta & {
 const DEFER_BYTES = 1_500_000;
 
 const pageManifest: Record<string, PageMeta> = manifest;
-const pagesDir = path.join(process.cwd(), "content", "pages");
+const contentDir = path.join(process.cwd(), "content");
+const unzip = promisify(gunzip);
 
 export const pageKeys = Object.keys(pageManifest);
 
@@ -36,6 +39,15 @@ export function getPageMeta(slug: string): PageMeta | undefined {
   return Object.hasOwn(pageManifest, slug) ? pageManifest[slug] : undefined;
 }
 
+export async function readCapturedPageBody(slug: string): Promise<string | undefined> {
+  if (!getPageMeta(slug)) return undefined;
+
+  const stored = process.env.NODE_ENV === "production"
+    ? (await unzip(await readFile(path.join(contentDir, "pages-gzip", `${slug}.html.gz`)))).toString("utf8")
+    : await readFile(path.join(contentDir, "pages", `${slug}.html`), "utf8");
+  return expandPageStyles(stored);
+}
+
 export async function getPage(slug: string): Promise<SitePage | undefined> {
   "use cache";
   cacheLife("max");
@@ -45,11 +57,11 @@ export async function getPage(slug: string): Promise<SitePage | undefined> {
   const meta = getPageMeta(slug);
   if (!meta) return undefined;
 
-  const file = path.join(pagesDir, `${slug}.html`);
   try {
     // Shared styles are stored once (see src/lib/page-styles.ts); the size
     // limit applies to the page as served, with its styles back in place.
-    const stored = expandPageStyles(await readFile(file, "utf8"));
+    const stored = await readCapturedPageBody(slug);
+    if (stored === undefined) return undefined;
     if (Buffer.byteLength(stored) > DEFER_BYTES) return { ...meta, body: "", deferred: true };
     const body = stored.replace("\u0000", "").replace("\uFEFF", "").replace("\u200B", "").replace("\u2060", "").replace("\u180E", "").replace("\u200C", "");
     return { ...meta, body };
